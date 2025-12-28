@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VOXEL GEN | MagicaVoxel Style</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg: #1e1e1e; /* MagicaVoxel Default Dark Grey */
+            --panel: rgba(0, 0, 0, 0.9);
+            --text: #ffffff;
+            --text-dim: #a1a1aa;
+            --accent: #ff9900; /* Orange accent */
+            --border: #444;
+            --radius: 8px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-font-smoothing: antialiased; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); overflow: hidden; height: 100vh; width: 100vw; }
+
+        #canvas-container { position: absolute; inset: 0; z-index: 1; }
+        #ui-layer { position: absolute; inset: 0; z-index: 10; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; }
+
+        header { padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; pointer-events: auto; }
+        .brand { font-weight: 900; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; letter-spacing: -0.5px; text-transform: uppercase; }
+        .brand span { color: var(--accent); }
+
+        aside {
+            position: absolute; top: 70px; left: 24px; width: 300px;
+            max-height: calc(100vh - 100px);
+            background: var(--panel); backdrop-filter: blur(10px);
+            border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 16px; pointer-events: auto;
+            overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+
+        h4 { font-size: 0.65rem; text-transform: uppercase; color: var(--text-dim); margin: 20px 0 8px 0; font-weight: 700; letter-spacing: 0.05em; border-bottom: 1px solid #333; padding-bottom: 4px; }
+        h4:first-child { margin-top: 0; }
+
+        .control-row { margin-bottom: 12px; }
+        label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 6px; }
+        
+        input[type="range"] { width: 100%; height: 4px; background: #444; border-radius: 2px; appearance: none; outline: none; }
+        input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; background: var(--accent); border-radius: 50%; cursor: pointer; border: 2px solid #fff; }
+
+        /* FIXED STYLING FOR DROPDOWNS AND INPUTS */
+        select, button.btn-small { 
+            width: 100%; 
+            padding: 10px; 
+            background-color: #333333; /* Solid Dark Grey Background */
+            border: 1px solid #555555; /* Visible Border */
+            color: #ffffff; /* White Text */
+            font-family: inherit; 
+            cursor: pointer; 
+            outline: none; 
+            font-size: 0.85rem;
+            appearance: none; /* Remove default OS styling */
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23ffffff%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px top 50%;
+            background-size: 10px auto;
+        }
+
+        /* Styling the options list explicitly */
+        select option {
+            background-color: #333333;
+            color: #ffffff;
+        }
+        select:hover {
+            background-color: #444444;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border); border-radius: var(--radius);
+            padding: 16px; text-align: center; cursor: pointer;
+            transition: 0.2s; background: rgba(255,255,255,0.02);
+        }
+        .upload-area:hover { border-color: var(--accent); background: rgba(255, 153, 0, 0.05); }
+        #file-input { display: none; }
+
+        .btn { width: 100%; padding: 10px; border-radius: 6px; border: none; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .btn-primary { background: var(--accent); color: black; }
+        .btn-primary:hover { filter: brightness(1.1); }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+        .btn-outline:hover { border-color: var(--text); color: var(--text); }
+
+        .toggle-row { display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 4px 0; }
+        .t-sw { width: 30px; height: 16px; background: #444; border-radius: 8px; position: relative; transition: 0.3s; }
+        .t-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: white; border-radius: 50%; transition: 0.3s; }
+        .toggle-on .t-sw { background: var(--accent); }
+        .toggle-on .t-sw::after { transform: translateX(14px); }
+
+        #toast { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(20px); background: #222; border: 1px solid var(--border); padding: 8px 16px; border-radius: 20px; display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: 0.3s; z-index: 100; font-size: 0.8rem; }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        #loader { position: absolute; inset: 0; background: rgba(0,0,0,0.9); z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: 0.3s; }
+        #loader.active { opacity: 1; pointer-events: auto; }
+        .spin { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.1); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            aside { width: 100%; left: 0; top: auto; bottom: 0; border-radius: 12px 12px 0 0; max-height: 50vh; }
+            .brand { font-size: 0.9rem; }
+            header { padding: 12px 16px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="loader">
+        <div class="spin"></div>
+        <div style="margin-top:15px; font-weight:700; letter-spacing:1px;">BUILDING VOXELS...</div>
+    </div>
+
+    <div id="ui-layer">
+        <header>
+            <div class="brand">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                VOXEL<span>GEN</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-outline" id="btn-theme-mv" style="width: auto; padding: 6px 12px;">MagicaTheme</button>
+                <button class="btn btn-primary" id="btn-random" style="width: auto; padding: 6px 12px;">New</button>
+            </div>
+        </header>
+
+        <aside>
+            <input type="file" id="file-input" accept="image/*">
+
+            <h4>Input Image</h4>
+            <div class="upload-area" id="upload-zone">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 8px;">Click or Drop Image</div>
+            </div>
+
+            <h4>Voxel Settings</h4>
+            <div class="control-row">
+                <label>Resolution <span id="lbl-res">64</span></label>
+                <input type="range" id="inp-res" min="20" max="150" value="64">
+            </div>
+            
+            <div class="control-row toggle-row" id="tog-ortho">
+                <span>Orthographic View (Iso)</span>
+                <div class="t-sw toggle-on"></div>
+            </div>
+
+            <div class="control-row">
+                <label>Gap (Solid: 0.0)</label>
+                <input type="range" id="inp-gap" min="0" max="0.5" step="0.05" value="0.05">
+            </div>
+
+            <div class="control-row">
+                <label>Shape</label>
+                <select id="sel-shape">
+                    <option value="box" selected>Cube (Standard)</option>
+                    <option value="cylinder">Cylinder (Studs)</option>
+                    <option value="sphere">Sphere</option>
+                </select>
+            </div>
+            
+            <div class="control-row">
+                <label>Mode</label>
+                <select id="sel-mode">
+                    <option value="flat">Flat Art</option>
+                    <option value="luminance">3D Extrude</option>
+                </select>
+            </div>
+            <div class="control-row" id="row-depth" style="display:none;">
+                <label>Depth <span id="lbl-depth">2.0</span></label>
+                <input type="range" id="inp-depth" min="0.5" max="8" step="0.5" value="2.0">
+            </div>
+
+            <h4>Environment</h4>
+            <div class="control-row toggle-row" id="tog-grid">
+                <span>Floor Grid</span>
+                <div class="t-sw toggle-on"></div>
+            </div>
+            <div class="control-row">
+                <label>Background Color</label>
+                <div style="display:flex; gap:10px;">
+                    <input type="color" id="inp-bg" value="#1e1e1e" style="width:100%; height:30px; border:none; border-radius:4px; cursor:pointer;">
+                </div>
+            </div>
+
+            <h4>Export</h4>
+            <button class="btn btn-primary" id="btn-dl">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Download Image
+            </button>
+            <button class="btn btn-outline" id="btn-copy" style="margin-top:8px;">Copy to Clipboard</button>
+        </aside>
+    </div>
+
+    <div id="toast">Action Complete</div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        const state = {
+            res: 64,
+            shape: 'box',
+            mode: 'flat',
+            depth: 2.0,
+            gap: 0.05,
+            isOrthographic: true, // MagicaVoxel style
+            grid: true,
+            bgColor: '#1e1e1e'
+        };
+
+        let scene, camera, renderer, controls;
+        let mesh, gridHelper;
+        let originalImg = null;
+        let frustumSize = 100; // For Ortho Camera
+
+        const ui = {
+            loader: document.getElementById('loader'),
+            inpRes: document.getElementById('inp-res'),
+            inpGap: document.getElementById('inp-gap'),
+            selShape: document.getElementById('sel-shape'),
+            selMode: document.getElementById('sel-mode'),
+            inpDepth: document.getElementById('inp-depth'),
+            togOrtho: document.getElementById('tog-ortho'),
+            togGrid: document.getElementById('tog-grid'),
+            inpBg: document.getElementById('inp-bg'),
+            fileInp: document.getElementById('file-input'),
+            upZone: document.getElementById('upload-zone'),
+            lblRes: document.getElementById('lbl-res'),
+            lblDepth: document.getElementById('lbl-depth'),
+            rowDepth: document.getElementById('row-depth'),
+            btnTheme: document.getElementById('btn-theme-mv')
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(state.bgColor);
+            
+            // Start with Orthographic Camera
+            setupCamera();
+            
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                preserveDrawingBuffer: true,
+                alpha: false 
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = false; // No shadows
+            
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.autoRotate = false; 
+            controls.autoRotateSpeed = 0;
+
+            // Lighting - Clean and bright for digital look
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            dirLight.position.set(10, 10, 20);
+            scene.add(dirLight);
+            
+            // Subtle rim light
+            const backLight = new THREE.DirectionalLight(0xffffff, 0.4);
+            backLight.position.set(-10, -5, -10);
+            scene.add(backLight);
+
+            window.addEventListener('resize', onWindowResize);
+
+            loadImage(`https://picsum.photos/seed/${Math.random()}/500/500`);
+
+            animate();
+        }
+
+        function setupCamera() {
+            const aspect = window.innerWidth / window.innerHeight;
+            
+            if (state.isOrthographic) {
+                // Orthographic Camera (The "Iso" Look)
+                const size = Math.max(state.res, 50) * 1.5;
+                camera = new THREE.OrthographicCamera(
+                    -size * aspect / 2, size * aspect / 2,
+                    size / 2, -size / 2,
+                    1, 1000
+                );
+                camera.position.set(size, -size, size);
+                camera.lookAt(0,0,0);
+            } else {
+                // Perspective Camera (Standard 3D)
+                camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 1000);
+                camera.position.set(state.res*1.5, -state.res*1.5, state.res*1.2);
+                camera.lookAt(0,0,0);
+            }
+
+            if (controls) controls.object = camera;
+        }
+
+        function loadImage(src) {
+            ui.loader.classList.add('active');
+            const img = new Image();
+            img.crossOrigin = "Anonymous";
+            img.onload = () => {
+                originalImg = img;
+                generate();
+                ui.loader.classList.remove('active');
+                fitCameraToContent();
+            };
+            img.src = src;
+        }
+
+        function generate() {
+            if (!originalImg) return;
+
+            if (mesh) {
+                scene.remove(mesh);
+                mesh.geometry.dispose();
+                mesh.material.dispose();
+                mesh = null;
+            }
+            if (gridHelper) scene.remove(gridHelper);
+
+            if (state.grid) {
+                const s = Math.ceil(state.res * 1.2);
+                gridHelper = new THREE.GridHelper(s, state.res, 0x555555, 0x222222);
+                gridHelper.rotation.x = Math.PI / 2;
+                gridHelper.position.z = -0.5;
+                scene.add(gridHelper);
+            }
+
+            const cvs = document.createElement('canvas');
+            const ctx = cvs.getContext('2d');
+            cvs.width = state.res;
+            cvs.height = state.res;
+            ctx.drawImage(originalImg, 0, 0, state.res, state.res);
+            const data = ctx.getImageData(0, 0, state.res, state.res).data;
+
+            let geo;
+            switch (state.shape) {
+                case 'sphere': geo = new THREE.SphereGeometry(0.48, 12, 12); break;
+                case 'cylinder': geo = new THREE.CylinderGeometry(0.48, 0.48, 1, 12); break;
+                default: geo = new THREE.BoxGeometry(1, 1, 1);
+            }
+
+            const mat = new THREE.MeshStandardMaterial({
+                roughness: 0.6,
+                metalness: 0.0
+            });
+
+            mesh = new THREE.InstancedMesh(geo, mat, state.res * state.res);
+            mesh.castShadow = false;
+            mesh.receiveShadow = false;
+
+            const dummy = new THREE.Object3D();
+            const col = new THREE.Color();
+            let idx = 0;
+            const gap = 1 + state.gap; // Add spacing
+
+            for (let y = 0; y < state.res; y++) {
+                for (let x = 0; x < state.res; x++) {
+                    const i = (y * state.res + x) * 4;
+                    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255, a = data[i + 3] / 255;
+
+                    if (a < 0.1) {
+                        dummy.scale.set(0, 0, 0);
+                        dummy.updateMatrix();
+                        mesh.setMatrixAt(idx, dummy.matrix);
+                        idx++;
+                        continue;
+                    }
+
+                    col.setRGB(r, g, b);
+                    mesh.setColorAt(idx, col);
+
+                    const xPos = (x - state.res / 2) * gap;
+                    const yPos = -(y - state.res / 2) * gap;
+
+                    let zPos = 0, zScale = 1;
+                    if (state.mode === 'luminance') {
+                        const lum = (0.299 * r + 0.587 * g + 0.114 * b);
+                        zScale = Math.max(0.1, lum * state.depth);
+                        zPos = zScale / 2;
+                    }
+
+                    dummy.position.set(xPos, yPos, zPos);
+                    dummy.scale.set(1, 1, zScale);
+                    dummy.updateMatrix();
+                    mesh.setMatrixAt(idx, dummy.matrix);
+                    idx++;
+                }
+            }
+
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.instanceColor.needsUpdate = true;
+            scene.add(mesh);
+        }
+
+        function fitCameraToContent() {
+            // Recalculate camera frustum based on resolution
+            if (state.isOrthographic) {
+                const aspect = window.innerWidth / window.innerHeight;
+                const size = state.res * 1.5; // Padding
+                
+                camera.left = -size * aspect / 2;
+                camera.right = size * aspect / 2;
+                camera.top = size / 2;
+                camera.bottom = -size / 2;
+                
+                // Move to Iso position
+                camera.position.set(size, -size, size);
+                camera.lookAt(0,0,0);
+                camera.updateProjectionMatrix();
+                controls.update();
+            } else {
+                // Simple fit for perspective
+                const dist = state.res * 1.8;
+                camera.position.set(dist, -dist, dist);
+                camera.lookAt(0,0,0);
+            }
+        }
+
+        function downloadImage() {
+            renderer.render(scene, camera);
+            const imgData = renderer.domElement.toDataURL("image/png", 1.0);
+            const link = document.createElement('a');
+            link.download = 'voxel-art.png';
+            link.href = imgData;
+            link.click();
+            showToast("Downloaded!");
+        }
+
+        function onWindowResize() {
+            setupCamera(); // Re-setup to update aspect ratios
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- Events ---
+
+        ui.upZone.addEventListener('click', () => ui.fileInp.click());
+        ui.fileInp.addEventListener('change', e => {
+            if(e.target.files[0]) {
+                const r = new FileReader();
+                r.onload = evt => loadImage(evt.target.result);
+                r.readAsDataURL(e.target.files[0]);
+            }
+        });
+
+        ui.upZone.addEventListener('dragover', e => { e.preventDefault(); ui.upZone.style.borderColor = 'var(--accent)'; });
+        ui.upZone.addEventListener('dragleave', e => { e.preventDefault(); ui.upZone.style.borderColor = 'var(--border)'; });
+        ui.upZone.addEventListener('drop', e => {
+            e.preventDefault();
+            ui.upZone.style.borderColor = 'var(--border)';
+            if(e.dataTransfer.files[0]) {
+                const r = new FileReader();
+                r.onload = evt => loadImage(evt.target.result);
+                r.readAsDataURL(e.dataTransfer.files[0]);
+            }
+        });
+
+        const update = () => {
+            state.res = parseInt(ui.inpRes.value);
+            state.shape = ui.selShape.value;
+            state.mode = ui.selMode.value;
+            state.depth = parseFloat(ui.inpDepth.value);
+            state.gap = parseFloat(ui.inpGap.value);
+            state.bgColor = ui.inpBg.value;
+
+            ui.lblRes.innerText = state.res;
+            ui.lblDepth.innerText = state.depth;
+            ui.rowDepth.style.display = state.mode === 'luminance' ? 'block' : 'none';
+
+            scene.background.set(state.bgColor);
+
+            generate();
+            fitCameraToContent();
+        };
+
+        [ui.inpRes, ui.selShape, ui.selMode, ui.inpDepth, ui.inpGap, ui.inpBg].forEach(el => el.addEventListener('input', update));
+
+        ui.togOrtho.addEventListener('click', function() {
+            state.isOrthographic = !state.isOrthographic;
+            this.classList.toggle('toggle-on');
+            setupCamera();
+            fitCameraToContent();
+            showToast(state.isOrthographic ? "Iso View" : "3D Perspective");
+        });
+        
+        ui.togGrid.addEventListener('click', function() {
+            state.grid = !state.grid;
+            this.classList.toggle('toggle-on');
+            generate();
+        });
+
+        document.getElementById('btn-random').addEventListener('click', () => {
+            loadImage(`https://picsum.photos/seed/${Math.random()}/500/500`);
+        });
+
+        document.getElementById('btn-dl').addEventListener('click', downloadImage);
+
+        document.getElementById('btn-copy').addEventListener('click', () => {
+            renderer.render(scene, camera);
+            const data = renderer.domElement.toDataURL();
+            fetch(data).then(res=>res.blob()).then(blob => {
+                try { navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); showToast("Copied!"); } 
+                catch { showToast("Failed to Copy"); }
+            });
+        });
+
+        // MagicaVoxel Theme Preset
+        ui.btnTheme.addEventListener('click', () => {
+            state.bgColor = '#1e1e1e';
+            state.isOrthographic = true;
+            ui.inpBg.value = '#1e1e1e';
+            ui.togOrtho.classList.add('toggle-on');
+            
+            scene.background.set(state.bgColor);
+            setupCamera();
+            fitCameraToContent();
+            showToast("MagicaTheme Applied");
+        });
+
+        function showToast(txt) {
+            const t = document.getElementById('toast');
+            t.innerText = txt;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
